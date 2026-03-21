@@ -9,8 +9,6 @@ import albumentations as A
 from albumentations.pytorch import ToTensorV2
 import cv2
 import numpy as np
-import os
-import gdown
 from pathlib import Path
 
 app = FastAPI(title="Bovine Analysis API")
@@ -25,15 +23,9 @@ app.add_middleware(
 # ── Config ────────────────────────────────────────────────────
 DEVICE     = torch.device('cpu')
 IMAGE_SIZE = 224
-MODEL_DIR  = Path("models")
-MODEL_DIR.mkdir(exist_ok=True)
 
-BREED_MODEL_PATH = MODEL_DIR / "breed_best.pth"
-LSD_MODEL_PATH   = MODEL_DIR / "lsd_best.pth"
-
-# ── Google Drive model IDs ────────────────────────────────────
-BREED_MODEL_GDRIVE_ID = os.getenv("BREED_MODEL_ID", "1qBDRSr2TRdOMnpgnhm1fIanoXZAlB7m9")
-LSD_MODEL_GDRIVE_ID   = os.getenv("LSD_MODEL_ID",   "1OZw6zTm5WjYceoR1phisy-0jpE92W5xr")
+BREED_MODEL_PATH = Path("models/breed_best.pth")
+LSD_MODEL_PATH   = Path("models/lsd_best.pth")
 
 BREED_CLASSES = [
     'Brown_Swiss', 'Deoni', 'Gir', 'Holstein_Friesian',
@@ -58,33 +50,6 @@ BREED_METADATA = {
     'Toda'              : {'type': 'Cow',     'origin': 'Native'},
 }
 
-# ── Download models ───────────────────────────────────────────
-def download_models():
-    if not BREED_MODEL_PATH.exists():
-        print("📥 Downloading breed model...")
-        gdown.download(
-            id     = BREED_MODEL_GDRIVE_ID,
-            output = str(BREED_MODEL_PATH),
-            quiet  = False,
-            fuzzy  = True
-        )
-    if not LSD_MODEL_PATH.exists():
-        print("📥 Downloading LSD model...")
-        gdown.download(
-            id     = LSD_MODEL_GDRIVE_ID,
-            output = str(LSD_MODEL_PATH),
-            quiet  = False,
-            fuzzy  = True
-        )
-
-    # Verify files actually downloaded
-    if not BREED_MODEL_PATH.exists():
-        raise RuntimeError("Breed model download failed — check Google Drive permissions!")
-    if not LSD_MODEL_PATH.exists():
-        raise RuntimeError("LSD model download failed — check Google Drive permissions!")
-
-    print("✅ Models ready")
-
 # ── Build model ───────────────────────────────────────────────
 def build_model(num_classes, dropout=0.3):
     m = models.efficientnet_b2(weights=None)
@@ -101,7 +66,11 @@ lsd_model   = None
 
 def load_models():
     global breed_model, lsd_model
-    download_models()
+
+    if not BREED_MODEL_PATH.exists():
+        raise RuntimeError(f"Breed model not found at {BREED_MODEL_PATH}")
+    if not LSD_MODEL_PATH.exists():
+        raise RuntimeError(f"LSD model not found at {LSD_MODEL_PATH}")
 
     print("🔧 Loading breed model...")
     breed_model = build_model(len(BREED_CLASSES), dropout=0.3)
