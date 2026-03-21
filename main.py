@@ -23,7 +23,7 @@ app.add_middleware(
 )
 
 # ── Config ────────────────────────────────────────────────────
-DEVICE     = torch.device('cpu')  # Railway free tier = CPU
+DEVICE     = torch.device('cpu')
 IMAGE_SIZE = 224
 MODEL_DIR  = Path("models")
 MODEL_DIR.mkdir(exist_ok=True)
@@ -31,10 +31,9 @@ MODEL_DIR.mkdir(exist_ok=True)
 BREED_MODEL_PATH = MODEL_DIR / "breed_best.pth"
 LSD_MODEL_PATH   = MODEL_DIR / "lsd_best.pth"
 
-# ── Google Drive model URLs ───────────────────────────────────
-# We'll fill these in next step
+# ── Google Drive model IDs ────────────────────────────────────
 BREED_MODEL_GDRIVE_ID = os.getenv("BREED_MODEL_ID", "1qBDRSr2TRdOMnpgnhm1fIanoXZAlB7m9")
-LSD_MODEL_GDRIVE_ID   = os.getenv("LSD_MODEL_ID", "1OZw6zTm5WjYceoR1phisy-0jpE92W5xr")
+LSD_MODEL_GDRIVE_ID   = os.getenv("LSD_MODEL_ID",   "1OZw6zTm5WjYceoR1phisy-0jpE92W5xr")
 
 BREED_CLASSES = [
     'Brown_Swiss', 'Deoni', 'Gir', 'Holstein_Friesian',
@@ -59,22 +58,31 @@ BREED_METADATA = {
     'Toda'              : {'type': 'Cow',     'origin': 'Native'},
 }
 
-# ── Download models from Google Drive ─────────────────────────
+# ── Download models ───────────────────────────────────────────
 def download_models():
     if not BREED_MODEL_PATH.exists():
         print("📥 Downloading breed model...")
         gdown.download(
-            id=BREED_MODEL_GDRIVE_ID,
-            output=str(BREED_MODEL_PATH),
-            quiet=False
+            id     = BREED_MODEL_GDRIVE_ID,
+            output = str(BREED_MODEL_PATH),
+            quiet  = False,
+            fuzzy  = True
         )
     if not LSD_MODEL_PATH.exists():
         print("📥 Downloading LSD model...")
         gdown.download(
-            id=LSD_MODEL_GDRIVE_ID,
-            output=str(LSD_MODEL_PATH),
-            quiet=False
+            id     = LSD_MODEL_GDRIVE_ID,
+            output = str(LSD_MODEL_PATH),
+            quiet  = False,
+            fuzzy  = True
         )
+
+    # Verify files actually downloaded
+    if not BREED_MODEL_PATH.exists():
+        raise RuntimeError("Breed model download failed — check Google Drive permissions!")
+    if not LSD_MODEL_PATH.exists():
+        raise RuntimeError("LSD model download failed — check Google Drive permissions!")
+
     print("✅ Models ready")
 
 # ── Build model ───────────────────────────────────────────────
@@ -95,6 +103,7 @@ def load_models():
     global breed_model, lsd_model
     download_models()
 
+    print("🔧 Loading breed model...")
     breed_model = build_model(len(BREED_CLASSES), dropout=0.3)
     breed_model.load_state_dict(
         torch.load(BREED_MODEL_PATH, map_location=DEVICE)
@@ -102,13 +111,15 @@ def load_models():
     breed_model.to(DEVICE)
     breed_model.eval()
 
+    print("🔧 Loading LSD model...")
     lsd_model = build_model(len(LSD_CLASSES), dropout=0.4)
     lsd_model.load_state_dict(
         torch.load(LSD_MODEL_PATH, map_location=DEVICE)
     )
     lsd_model.to(DEVICE)
     lsd_model.eval()
-    print("✅ Models loaded")
+
+    print("✅ Both models loaded and ready")
 
 # ── Transform ─────────────────────────────────────────────────
 transform = A.Compose([
@@ -160,10 +171,11 @@ async def predict(file: UploadFile = File(...)):
     tensor  = transform(image=img_rgb)['image'].unsqueeze(0).to(DEVICE)
 
     with torch.no_grad():
-        # Breed
+        # ── Breed ─────────────────────────────────────────────
         breed_probs = torch.softmax(
             breed_model(tensor), dim=1
         )[0].cpu().numpy()
+
         breed_idx  = int(breed_probs.argmax())
         breed_name = BREED_CLASSES[breed_idx]
         breed_conf = round(float(breed_probs[breed_idx] * 100), 2)
@@ -178,10 +190,11 @@ async def predict(file: UploadFile = File(...)):
             for i in breed_probs.argsort()[::-1][:3]
         ]
 
-        # LSD
+        # ── LSD ───────────────────────────────────────────────
         lsd_probs  = torch.softmax(
             lsd_model(tensor), dim=1
         )[0].cpu().numpy()
+
         lumpy_idx  = LSD_CLASSES.index('Lumpy Skin')
         lumpy_prob = float(lsd_probs[lumpy_idx])
         detected   = lumpy_prob >= LSD_THRESHOLD
