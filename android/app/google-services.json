@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "201331286262",
+    "project_id": "bovine-analyser",
+    "storage_bucket": "bovine-analyser.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:201331286262:android:83d9d0db73d478cd99ccd7",
+        "android_client_info": {
+          "package_name": "com.example.bovine_analyser"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCZ8U8FwX6DwDVXCOZ54LDPEV6wEQs6XOY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
