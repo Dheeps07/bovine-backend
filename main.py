@@ -183,3 +183,9 @@ async def predict(file: UploadFile = File(...)):
         lsd_conf     = lsd_conf,
         lsd_detected = detected,
     )
+
+if __name__ == "__main__":
+    import uvicorn
+    import os
+    uvicorn.run("main:app", host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))
+    
